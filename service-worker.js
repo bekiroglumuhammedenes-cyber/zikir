@@ -1,4 +1,4 @@
-const CACHE_NAME = 'zikir-web-v7';
+const CACHE_NAME = 'zikir-web-v8';
 const APP_FILES = [
   './',
   './index.html',
