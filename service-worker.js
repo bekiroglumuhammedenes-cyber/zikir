@@ -1,4 +1,4 @@
-const CACHE_NAME = 'zikir-web-v3';
+const CACHE_NAME = 'zikir-web-v4';
 const APP_FILES = [
   './',
   './index.html',
@@ -6,9 +6,9 @@ const APP_FILES = [
   './assets/zikir-icon-192.png',
   './assets/zikir-icon-512.png',
   './assets/apple-touch-icon.png',
-  './audio/subhanallah.mp3',
-  './audio/elhamdulillah.mp3',
-  './audio/allahu-ekber.mp3'
+  './audio/subhanallah-tap.wav',
+  './audio/elhamdulillah-tap.wav',
+  './audio/allahu-ekber-tap.wav'
 ];
 
 self.addEventListener('install', (event) => {

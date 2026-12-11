@@ -229,9 +229,9 @@
     ];
     const state=JSON.parse(localStorage.getItem('zikir-state')||localStorage.getItem('huzur-state')||'{}');
     const tasbih=[
-      {name:'Sübhanallah',arabic:'سُبْحَانَ اللّٰهِ',count:33,audio:'audio/subhanallah.mp3'},
-      {name:'Elhamdülillah',arabic:'اَلْحَمْدُ لِلّٰهِ',count:33,audio:'audio/elhamdulillah.mp3'},
-      {name:'Allahu Ekber',arabic:'اَللّٰهُ اَكْبَرُ',count:33,audio:'audio/allahu-ekber.mp3'}
+      {name:'Sübhanallah',arabic:'سُبْحَانَ اللّٰهِ',count:33,audio:'audio/subhanallah-tap.wav'},
+      {name:'Elhamdülillah',arabic:'اَلْحَمْدُ لِلّٰهِ',count:33,audio:'audio/elhamdulillah-tap.wav'},
+      {name:'Allahu Ekber',arabic:'اَللّٰهُ اَكْبَرُ',count:33,audio:'audio/allahu-ekber-tap.wav'}
     ];
     let activePrayer=prayers.includes(state.activePrayer)?state.activePrayer:'Sabah',stepIndex=state.stepIndex||0,count=state.count||0,soundOn=false;
     const audioPlayers={};let audioClipTimer;
@@ -249,9 +249,9 @@
     function steps(){return tasbih;}
     function activeStep(){return steps()[Math.min(stepIndex,steps().length-1)];}
     let audioContext=null,currentAudioSource=null;const decodedAudio={},audioLoads={};
-    function getAudioContext(){if(!audioContext){const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(AudioContextClass)audioContext=new AudioContextClass()}return audioContext}
+    function getAudioContext(){if(!audioContext){const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(AudioContextClass)audioContext=new AudioContextClass({latencyHint:'interactive'})}return audioContext}
     function audioPlayerFor(clip){if(!audioPlayers[clip]){const player=new Audio(clip);player.preload='auto';player.setAttribute('playsinline','');player.load();audioPlayers[clip]=player}return audioPlayers[clip]}
-    function primeActiveAudio(){const clip=activeStep().audio,context=getAudioContext();audioPlayerFor(clip);if(!context||decodedAudio[clip]||audioLoads[clip])return audioLoads[clip];audioLoads[clip]=fetch(clip).then(response=>{if(!response.ok)throw new Error('Ses kaydı yüklenemedi');return response.arrayBuffer()}).then(data=>context.decodeAudioData(data)).then(buffer=>(decodedAudio[clip]=buffer)).catch(()=>null).finally(()=>delete audioLoads[clip]);return audioLoads[clip]}
+    function primeActiveAudio(clip=activeStep().audio){const context=getAudioContext();audioPlayerFor(clip);if(!context||decodedAudio[clip]||audioLoads[clip])return audioLoads[clip];audioLoads[clip]=fetch(clip).then(response=>{if(!response.ok)throw new Error('Ses kaydı yüklenemedi');return response.arrayBuffer()}).then(data=>context.decodeAudioData(data)).then(buffer=>(decodedAudio[clip]=buffer)).catch(()=>null).finally(()=>delete audioLoads[clip]);return audioLoads[clip]}
     function renderPrayers(){
       const items=prayers;
       $('prayerList').innerHTML=items.map(name=>{const selected=name===activePrayer,completed=!!done[todayKey()]?.[name];return `<button class="prayer-choice ${selected?'selected':''}" data-prayer="${name}" aria-pressed="${selected}"><span class="prayer-name">${name}</span>${completed?'<span class="check" aria-label="Tamamlandı">✓</span>':''}</button>`}).join('');
@@ -269,9 +269,9 @@
       $('ritualActions').innerHTML='';
       renderPrayers();renderCalendar();persist();
     }
-    function scheduleAudioPause(player){clearTimeout(audioClipTimer);if(Number.isFinite(player.duration)&&player.duration>0)audioClipTimer=setTimeout(()=>player.pause(),Math.max(700,player.duration/100*1000))}
-    function playZikrAudio(){if(!soundOn)return;const clip=activeStep().audio,context=getAudioContext(),buffer=decodedAudio[clip];if(context&&buffer){const start=()=>{if(currentAudioSource){try{currentAudioSource.stop()}catch{}}const source=context.createBufferSource();source.buffer=buffer;source.connect(context.destination);currentAudioSource=source;source.onended=()=>{if(currentAudioSource===source)currentAudioSource=null};source.start(0,0,Math.min(buffer.duration/100,buffer.duration))};if(context.state==='running')start();else context.resume().then(start).catch(()=>showToast('Ses kaydı oynatılamadı'));return}const player=audioPlayerFor(clip);clearTimeout(audioClipTimer);player.pause();player.currentTime=0;player.play().then(()=>{if(Number.isFinite(player.duration))scheduleAudioPause(player);else player.addEventListener('loadedmetadata',()=>{if(!player.paused)scheduleAudioPause(player)},{once:true})}).catch(()=>showToast('Ses kaydı oynatılamadı'))}
-    function advanceStep(){const list=steps();if(stepIndex<list.length-1){const previousClip=activeStep().audio;stepIndex++;count=0;delete decodedAudio[previousClip];render();primeActiveAudio()}else{count=activeStep().count;done[todayKey()]={...(done[todayKey()]||{}),[activePrayer]:true};showToast(`${activePrayer} tesbihatı tamamlandı`);render();}}
+    function scheduleAudioPause(player){clearTimeout(audioClipTimer);if(Number.isFinite(player.duration)&&player.duration>0)audioClipTimer=setTimeout(()=>player.pause(),player.duration*1000+50)}
+    function playZikrAudio(){if(!soundOn)return;const clip=activeStep().audio,context=getAudioContext(),buffer=decodedAudio[clip];if(context&&buffer){const start=()=>{if(currentAudioSource){try{currentAudioSource.stop()}catch{}}const source=context.createBufferSource();source.buffer=buffer;source.connect(context.destination);currentAudioSource=source;source.onended=()=>{if(currentAudioSource===source)currentAudioSource=null};source.start(0)};if(context.state==='running')start();else context.resume().then(start).catch(()=>showToast('Ses kaydı oynatılamadı'));return}const player=audioPlayerFor(clip);clearTimeout(audioClipTimer);player.pause();player.currentTime=0;player.play().then(()=>{if(Number.isFinite(player.duration))scheduleAudioPause(player);else player.addEventListener('loadedmetadata',()=>{if(!player.paused)scheduleAudioPause(player)},{once:true})}).catch(()=>showToast('Ses kaydı oynatılamadı'))}
+    function advanceStep(){const list=steps();if(stepIndex<list.length-1){stepIndex++;count=0;render();primeActiveAudio()}else{count=activeStep().count;done[todayKey()]={...(done[todayKey()]||{}),[activePrayer]:true};showToast(`${activePrayer} tesbihatı tamamlandı`);render();}}
     $('countButton').onclick=()=>{const s=activeStep();if(count>=s.count)return;count++;playZikrAudio();if(count>=s.count)setTimeout(advanceStep,450);render()};
     $('undoButton').onclick=()=>{if(count>0)count--;render()};$('resetButton').onclick=()=>{count=0;stepIndex=0;render();showToast('Sayaç sıfırlandı')};
     document.querySelectorAll('.tab').forEach(tab=>tab.onclick=()=>{document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t===tab));document.querySelectorAll('.page-view').forEach(page=>page.hidden=page.id!==tab.dataset.page&&!(tab.dataset.page==='tasbihPage'&&page.id==='dailyVerse'))});
@@ -280,7 +280,7 @@
     const calendarOverlay=$('calendarOverlay');function closeCalendar(){calendarOverlay.hidden=true;$('calendarToggle').focus()};$('calendarToggle').onclick=()=>{calendarOverlay.hidden=false;renderCalendar();$('calendarClose').focus()};$('calendarClose').onclick=closeCalendar;calendarOverlay.onclick=e=>{if(e.target===calendarOverlay)closeCalendar()};document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!calendarOverlay.hidden)closeCalendar()});
     function renderCalendar(){const yr=monthCursor.getFullYear(),mo=monthCursor.getMonth();$('monthLabel').textContent=new Intl.DateTimeFormat('tr-TR',{month:'long',year:'numeric'}).format(monthCursor);const first=new Date(yr,mo,1),start=(first.getDay()+6)%7,days=new Date(yr,mo+1,0).getDate(),now=new Date();const headers=['P','S','Ç','P','C','C','P'];let html=headers.map(h=>`<div class="weekday">${h}</div>`).join('');for(let i=0;i<42;i++){const d=i-start+1;if(d<1||d>days){html+='<div></div>';continue}const date=new Date(yr,mo,d),key=dayKey(date),today=key===todayKey();html+=`<div><div class="day ${today?'today':''}">${d}</div><div class="week-dots">${Array.from({length:5},(_,j)=>`<i class="${done[key]?.[prayers[j]]?'':'off'}"></i>`).join('')}</div></div>`} $('weekGrid').innerHTML=html}
     $('prevMonth').onclick=()=>{monthCursor.setMonth(monthCursor.getMonth()-1);renderCalendar()};$('nextMonth').onclick=()=>{monthCursor.setMonth(monthCursor.getMonth()+1);renderCalendar()};let toastTimer;function showToast(msg){$('toast').textContent=msg;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),1900)}
-    primeActiveAudio();render();if(count>=activeStep().count)setTimeout(advanceStep,450);
+    tasbih.forEach(step=>primeActiveAudio(step.audio));render();if(count>=activeStep().count)setTimeout(advanceStep,450);
   </script>
   <script>
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
