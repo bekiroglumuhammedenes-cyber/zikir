@@ -129,6 +129,58 @@
     .calendar-open svg{width:19px;height:19px}
     .icon-btn svg{width:23px;height:23px}
     .sound-state{display:none}
+    @media(max-width:650px){
+      body:has(#tasbihPage:not([hidden])){height:100svh;overflow:hidden}
+      body:has(#tasbihPage:not([hidden])) .shell{height:100svh;min-height:0;padding:7px 12px calc(8px + env(safe-area-inset-bottom));overflow:hidden}
+      .topbar{min-height:72px;grid-template-rows:36px 32px;gap:3px}
+      .calendar-open{min-height:32px;padding:5px 8px;font-size:12px}
+      .calendar-open svg{width:16px;height:16px}
+      .tabs{padding:2px;gap:2px}
+      .tabs .tab{padding:5px 12px;font-size:12px}
+      .icon-btn{width:32px;height:32px}
+      .content{flex:1;min-height:0;justify-content:space-evenly;gap:6px;padding:4px 0}
+      .center{flex:0 0 auto;gap:0}
+      .current-label{font-size:10px;margin:0 0 2px}
+      .phrase{font-size:clamp(17px,5.2vw,22px);line-height:1.15;letter-spacing:-.35px;white-space:nowrap}
+      .arabic{font-size:20px;line-height:1.2;min-height:0;margin:1px 0 0}
+      .progress-label{font-size:11px;margin:4px 0 6px}
+      .meter{width:124px;margin-bottom:8px}
+      .counter-ring{width:clamp(136px,42vw,164px);height:clamp(136px,42vw,164px)}
+      .counter-button{inset:12px}
+      .count{font-size:52px;letter-spacing:-3px}
+      .count-caption{font-size:10px;margin-top:4px}
+      .below-controls{margin-top:6px;gap:9px}
+      .small-control{width:32px;height:32px}
+      .sequence{margin-top:7px;gap:3px;max-width:330px}
+      .step-row{min-height:27px;padding:4px 9px;border-radius:8px}
+      .step-name{font-size:15px;line-height:1.1}
+      .step-count{font-size:11px}
+      .ritual-actions{margin-top:5px;gap:6px}
+      .ritual-btn{padding:6px 10px;font-size:10px}
+      .left-side{flex:0 0 auto;width:100%}
+      .prayer-list{grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;margin:0;border-radius:9px}
+      .prayer-choice{min-width:0;min-height:34px;padding:5px 2px;justify-content:center;border:0;border-right:1px solid #eee5d8}
+      .prayer-choice:last-child{border-right:0}
+      .prayer-choice.selected{box-shadow:inset 0 -2px #9a7854}
+      .prayer-name{font-size:clamp(10px,3.1vw,12px);white-space:nowrap}
+      .check{font-size:12px}
+      .right-side{display:none!important}
+      .verse-strip{flex:0 0 auto;gap:3px;margin:1px auto 0;padding:6px 9px;border-radius:9px}
+      .verse-heading{font-size:9px}
+      .verse-strip p{font-size:11px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+      .verse-foot{font-size:9px}
+    }
+    @media(max-width:650px) and (max-height:740px){
+      body:has(#tasbihPage:not([hidden])) .shell{padding-top:4px;padding-bottom:calc(5px + env(safe-area-inset-bottom))}
+      .topbar{min-height:64px;grid-template-rows:32px 28px}
+      .content{gap:3px;padding:2px 0}
+      .counter-ring{width:132px;height:132px}
+      .count{font-size:46px}
+      .step-row{min-height:24px;padding:3px 8px}
+      .step-name{font-size:14px}
+      .verse-strip{padding:4px 8px}
+      .verse-strip p{-webkit-line-clamp:1}
+    }
   </style>
 </head>
 <body>
@@ -156,7 +208,7 @@
       <section class="article-section"><p><strong>Zikir</strong>, hatırlamak, anmak ve düşünmek anlamına gelen Arapça bir kelimedir. Müslüman hayatının her alanını kaplar. İnsan bazen farkına varmadan, bazen de bilinçli olarak zikir hâlindedir. Öneminden dolayı Kur’an’da zikir kavramı farklı anlamlarıyla 250’den fazla ayette yer alır.</p><p>Zikir, unutulanları hatırlamak ve unutulmayanı canlı tutmak için yapılır.</p></section>
       <section class="article-section"><h2>Zikrin Önemi</h2><p>Allah, müminlerin kendisini çokça zikretmesini ister; zikir kalbe huzur verir ve insanı kurtuluşa yöneltir.</p><div class="quote-grid"><blockquote>“Bilesiniz ki, kalpler ancak Allah’ı anmakla huzur bulur.”<cite>Ra’d, 13/28</cite></blockquote><blockquote>“Allah’ı çokça zikredin ki felaha eresiniz.”<cite>Enfal, 8/45</cite></blockquote><blockquote>“Beni anın, ben de sizi anayım.”<cite>Bakara, 2/152</cite></blockquote><blockquote>“Sabah akşam, yalvararak ve ürpererek, sesini yükseltmeden, için için Rabbini an; sakın gafillerden olma.”<cite>A’râf, 7/205</cite></blockquote></div><p>Allah Resulü sahabilerine, sadaka olarak altın ve gümüş vermekten, hatta düşmanla savaşmaktan daha hayırlı olan ameli sordu. Sahabiler “Evet, söyle” deyince şöyle buyurdu:</p><blockquote>“Allah Teâlâ’yı zikretmektir.”<cite>İbn Mâce, Edeb 53</cite></blockquote></section>
       <section class="article-section"><h2>Zikrin Çeşitleri</h2><div class="type-grid"><div class="type-card"><span>01</span><h3>Lisan ile</h3><p>Allah’ı anmak, güzel isimlerini söylemek, tesbih etmek ve Kur’an okumak.</p></div><div class="type-card"><span>02</span><h3>Kalp ile</h3><p>Allah’ı gönülde anmak; yüceliğini, nimetlerini ve güzel isimlerinin anlamlarını düşünmek.</p></div><div class="type-card"><span>03</span><h3>Organlar ile</h3><p>Allah’ın rızasına yaklaştıran, Resulünün sünnetine uyan davranışlarda bulunmak.</p></div></div><p class="article-callout"><strong>Asıl olan kalbin zikretmesidir;</strong> dil buna tercüman olur. Zikir ile Allah’a muhabbet zuhur eder ve ibadetlerin lezzeti hissedilir.</p></section>
-      <section class="article-section"><h2>Zikir nerede, ne zaman ve nasıl yapılır?</h2><p>Zikir müminin hayatının her alanını kapsar; yeri ve zamanı yoktur. Allah’ı hatıra getiren her söz, düşünce ve davranış zikirdir.</p><div class="meaning-list"><p>Allah’ın azametini gösteren durumlarda <strong>Allahu ekber</strong> diyerek tekbir getirmek zikirdir.</p><p>Allah’ın cemal ve ihsanı karşısında <strong>Sübhanallah</strong> demek zikirdir.</p><p>Allah’ın nimetleri karşısında <strong>Elhamdülillah</strong> demek hem zikir hem şükürdür.</p></div><p>Bediüzzaman Birinci Söz’de, Allah’ın kuluna verdiği nimetlere karşı fiyat olarak üç şey istediğini ifade eder: <strong>zikir, fikir ve şükür.</strong> Başta Bismillah demek zikirdir. Sonunda Elhamdülillah demek şükürdür. Nimeti Allah’tan gelen bir hediye olarak düşünmek ise fikirdir.</p><blockquote>“Onlar ayakta dururken, otururken ve yanları üzerine yatarken Allah’ı anarlar; göklerin ve yerin yaratılışı üzerinde düşünürler: ‘Rabbimiz! Sen bunları boş yere yaratmadın. Seni eksikliklerden uzak tutarız. Bizi ateş azabından koru.’”<cite>Âl-i İmrân, 3/191</cite></blockquote><p>Kur’an, zikir olarak indirilmiştir: <strong>“İşte bu, indirdiğimiz bir zikirdir. Şimdi onu inkâr mı ediyorsunuz?”</strong> <em>Enbiyâ, 21/50</em></p></section>
+      <section class="article-section"><h2>Zikir nerede, ne zaman ve nasıl yapılır?</h2><p>Zikir müminin hayatının her alanını kapsar; yeri ve zamanı yoktur. Allah’ı hatıra getiren her söz, düşünce ve davranış zikirdir.</p><div class="meaning-list"><p>Allah’ın azametini gösteren durumlarda <strong>Allahu Ekber</strong> diyerek tekbir getirmek zikirdir.</p><p>Allah’ın cemal ve ihsanı karşısında <strong>Sübhanallah</strong> demek zikirdir.</p><p>Allah’ın nimetleri karşısında <strong>Elhamdülillah</strong> demek hem zikir hem şükürdür.</p></div><p>Bediüzzaman Birinci Söz’de, Allah’ın kuluna verdiği nimetlere karşı fiyat olarak üç şey istediğini ifade eder: <strong>zikir, fikir ve şükür.</strong> Başta Bismillah demek zikirdir. Sonunda Elhamdülillah demek şükürdür. Nimeti Allah’tan gelen bir hediye olarak düşünmek ise fikirdir.</p><blockquote>“Onlar ayakta dururken, otururken ve yanları üzerine yatarken Allah’ı anarlar; göklerin ve yerin yaratılışı üzerinde düşünürler: ‘Rabbimiz! Sen bunları boş yere yaratmadın. Seni eksikliklerden uzak tutarız. Bizi ateş azabından koru.’”<cite>Âl-i İmrân, 3/191</cite></blockquote><p>Kur’an, zikir olarak indirilmiştir: <strong>“İşte bu, indirdiğimiz bir zikirdir. Şimdi onu inkâr mı ediyorsunuz?”</strong> <em>Enbiyâ, 21/50</em></p></section>
       <section class="article-section"><h2>Resulüllah’ın tavsiye ettiği zikirler</h2><blockquote>“Zikrin en üstünü lâ ilâhe illallah’tır.”<cite>Tirmizî, Daavât 9</cite></blockquote><p>Resulüllah (asm) bir gün sahabilerine “İmanınızı yenileyiniz” buyurdu. Sahabiler “Nasıl yenileyelim?” diye sorunca şöyle cevap verdi:</p><blockquote>“Lâ ilâhe illallah zikrine devam ediniz. Çünkü buna devam etmek kalbi nurla doldurur ve müminin yakinini artırır.”<cite>Ramûzü’l-Ehâdîs, s. 247, no. 2337</cite></blockquote><blockquote>“Sübhânallâhi velhamdülillâhi velâ ilâhe illallahü vallâhü ekber demek, üzerine güneş doğan her şeyden daha kıymetlidir.”<cite>Müslim, Zikir 32</cite></blockquote><blockquote>“Allah’ın en çok hoşlandığı söz, sübhânallahi ve bi-hamdihî demektir.”<cite>Müslim, Zikir 85</cite></blockquote><blockquote>“Her namazdan sonra otuz üç defa sübhânallah, otuz üç defa elhamdülillâh ve otuz üç defa Allâhü ekber diyen, sonra ‘Lâ ilâhe illallahü vahdehû lâ şerîke leh, lehü’l-mülkü ve lehü’l-hamdü ve hüve alâ külli şey’in kadîr’ diyerek yüze tamamlarsa günahları deniz köpüğü kadar çok olsa bile affedilir.”<cite>Müslim, Mesâcid 146</cite></blockquote></section>
     </article>
   </div>
@@ -179,7 +231,7 @@
     const tasbih=[
       {name:'Sübhanallah',arabic:'سُبْحَانَ اللّٰهِ',count:33,audio:'audio/subhanallah.mp3'},
       {name:'Elhamdülillah',arabic:'اَلْحَمْدُ لِلّٰهِ',count:33,audio:'audio/elhamdulillah.mp3'},
-      {name:'Allahu ekber',arabic:'اَللّٰهُ اَكْبَرُ',count:33,audio:'audio/allahu-ekber.mp3'}
+      {name:'Allahu Ekber',arabic:'اَللّٰهُ اَكْبَرُ',count:33,audio:'audio/allahu-ekber.mp3'}
     ];
     let activePrayer=prayers.includes(state.activePrayer)?state.activePrayer:'Sabah',stepIndex=state.stepIndex||0,count=state.count||0,soundOn=false;
     const audioPlayers={};let audioClipTimer;
