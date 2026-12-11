@@ -138,22 +138,22 @@
       .tabs{padding:2px;gap:2px}
       .tabs .tab{padding:5px 12px;font-size:12px}
       .icon-btn{width:32px;height:32px}
-      .content{flex:1;min-height:0;justify-content:space-evenly;gap:6px;padding:4px 0}
+      .content{flex:1;min-height:0;justify-content:flex-start;gap:10px;padding:6px 0}
       .center{flex:0 0 auto;gap:0;order:1}
       .current-label{font-size:10px;margin:0 0 2px}
-      .phrase{font-size:clamp(17px,5.2vw,22px);line-height:1.15;letter-spacing:-.35px;white-space:nowrap}
+      .phrase{font-size:clamp(22px,6vw,27px);line-height:1.15;letter-spacing:-.4px;white-space:nowrap}
       .arabic{font-size:20px;line-height:1.2;min-height:0;margin:1px 0 0}
       .progress-label{font-size:11px;margin:4px 0 6px}
       .meter{width:124px;margin-bottom:8px}
-      .counter-ring{width:clamp(136px,42vw,164px);height:clamp(136px,42vw,164px)}
-      .counter-button{inset:12px}
-      .count{font-size:52px;letter-spacing:-3px}
+      .counter-ring{width:min(56vw,212px);height:min(56vw,212px)}
+      .counter-button{inset:8px}
+      .count{font-size:62px;letter-spacing:-3px}
       .count-caption{font-size:10px;margin-top:4px}
       .below-controls{margin-top:6px;gap:9px}
       .small-control{width:32px;height:32px}
       .sequence{margin-top:7px;gap:3px;max-width:330px}
-      .step-row{min-height:27px;padding:4px 9px;border-radius:8px}
-      .step-name{font-size:14px;line-height:1.1}
+      .step-row{min-height:26px;padding:3px 9px;border-radius:8px}
+      .step-name{font-size:13px;line-height:1.1}
       .step-count{font-size:11px}
       .ritual-actions{margin-top:5px;gap:6px}
       .ritual-btn{padding:6px 10px;font-size:10px}
@@ -174,10 +174,10 @@
       body:has(#tasbihPage:not([hidden])) .shell{padding-top:4px;padding-bottom:calc(5px + env(safe-area-inset-bottom))}
       .topbar{min-height:64px;grid-template-rows:32px 28px}
       .content{gap:3px;padding:2px 0}
-      .counter-ring{width:132px;height:132px}
-      .count{font-size:46px}
+      .counter-ring{width:min(48vw,176px);height:min(48vw,176px)}
+      .count{font-size:54px}
       .step-row{min-height:24px;padding:3px 8px}
-      .step-name{font-size:14px}
+      .step-name{font-size:13px}
       .verse-strip{padding:4px 8px}
       .verse-strip p{-webkit-line-clamp:1}
     }
@@ -248,8 +248,10 @@
     function persist(){localStorage.setItem('zikir-state',JSON.stringify({activePrayer,stepIndex,count,done}));}
     function steps(){return tasbih;}
     function activeStep(){return steps()[Math.min(stepIndex,steps().length-1)];}
+    let audioContext=null,currentAudioSource=null;const decodedAudio={},audioLoads={};
+    function getAudioContext(){if(!audioContext){const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(AudioContextClass)audioContext=new AudioContextClass()}return audioContext}
     function audioPlayerFor(clip){if(!audioPlayers[clip]){const player=new Audio(clip);player.preload='auto';player.setAttribute('playsinline','');player.load();audioPlayers[clip]=player}return audioPlayers[clip]}
-    function primeActiveAudio(){const player=audioPlayerFor(activeStep().audio);if(player.readyState<2)player.load()}
+    function primeActiveAudio(){const clip=activeStep().audio,context=getAudioContext();audioPlayerFor(clip);if(!context||decodedAudio[clip]||audioLoads[clip])return audioLoads[clip];audioLoads[clip]=fetch(clip).then(response=>{if(!response.ok)throw new Error('Ses kaydı yüklenemedi');return response.arrayBuffer()}).then(data=>context.decodeAudioData(data)).then(buffer=>(decodedAudio[clip]=buffer)).catch(()=>null).finally(()=>delete audioLoads[clip]);return audioLoads[clip]}
     function renderPrayers(){
       const items=prayers;
       $('prayerList').innerHTML=items.map(name=>{const selected=name===activePrayer,completed=!!done[todayKey()]?.[name];return `<button class="prayer-choice ${selected?'selected':''}" data-prayer="${name}" aria-pressed="${selected}"><span class="prayer-name">${name}</span>${completed?'<span class="check" aria-label="Tamamlandı">✓</span>':''}</button>`}).join('');
@@ -268,12 +270,12 @@
       renderPrayers();renderCalendar();persist();
     }
     function scheduleAudioPause(player){clearTimeout(audioClipTimer);if(Number.isFinite(player.duration)&&player.duration>0)audioClipTimer=setTimeout(()=>player.pause(),Math.max(700,player.duration/100*1000))}
-    function playZikrAudio(){if(!soundOn)return;const player=audioPlayerFor(activeStep().audio),segmentIndex=Math.min(Math.max(count-1,0),99);clearTimeout(audioClipTimer);player.pause();const playSegment=()=>{if(segmentIndex===0)player.currentTime=0;else player.currentTime=player.duration*segmentIndex/100;player.play().then(()=>scheduleAudioPause(player)).catch(()=>showToast('Ses kaydı oynatılamadı'))};if(segmentIndex===0){player.currentTime=0;player.play().then(()=>{if(Number.isFinite(player.duration))scheduleAudioPause(player);else player.addEventListener('loadedmetadata',()=>{if(!player.paused)scheduleAudioPause(player)},{once:true})}).catch(()=>showToast('Ses kaydı oynatılamadı'))}else if(Number.isFinite(player.duration)&&player.duration>0)playSegment();else player.addEventListener('loadedmetadata',playSegment,{once:true})}
-    function advanceStep(){const list=steps();if(stepIndex<list.length-1){stepIndex++;count=0;render();primeActiveAudio()}else{count=activeStep().count;done[todayKey()]={...(done[todayKey()]||{}),[activePrayer]:true};showToast(`${activePrayer} tesbihatı tamamlandı`);render();}}
+    function playZikrAudio(){if(!soundOn)return;const clip=activeStep().audio,context=getAudioContext(),buffer=decodedAudio[clip];if(context&&buffer){const start=()=>{if(currentAudioSource){try{currentAudioSource.stop()}catch{}}const source=context.createBufferSource();source.buffer=buffer;source.connect(context.destination);currentAudioSource=source;source.onended=()=>{if(currentAudioSource===source)currentAudioSource=null};source.start(0,0,Math.min(buffer.duration/100,buffer.duration))};if(context.state==='running')start();else context.resume().then(start).catch(()=>showToast('Ses kaydı oynatılamadı'));return}const player=audioPlayerFor(clip);clearTimeout(audioClipTimer);player.pause();player.currentTime=0;player.play().then(()=>{if(Number.isFinite(player.duration))scheduleAudioPause(player);else player.addEventListener('loadedmetadata',()=>{if(!player.paused)scheduleAudioPause(player)},{once:true})}).catch(()=>showToast('Ses kaydı oynatılamadı'))}
+    function advanceStep(){const list=steps();if(stepIndex<list.length-1){const previousClip=activeStep().audio;stepIndex++;count=0;delete decodedAudio[previousClip];render();primeActiveAudio()}else{count=activeStep().count;done[todayKey()]={...(done[todayKey()]||{}),[activePrayer]:true};showToast(`${activePrayer} tesbihatı tamamlandı`);render();}}
     $('countButton').onclick=()=>{const s=activeStep();if(count>=s.count)return;count++;playZikrAudio();if(count>=s.count)setTimeout(advanceStep,450);render()};
     $('undoButton').onclick=()=>{if(count>0)count--;render()};$('resetButton').onclick=()=>{count=0;stepIndex=0;render();showToast('Sayaç sıfırlandı')};
     document.querySelectorAll('.tab').forEach(tab=>tab.onclick=()=>{document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t===tab));document.querySelectorAll('.page-view').forEach(page=>page.hidden=page.id!==tab.dataset.page&&!(tab.dataset.page==='tasbihPage'&&page.id==='dailyVerse'))});
-    $('soundToggle').onclick=()=>{soundOn=!soundOn;$('soundLabel').textContent=soundOn?'Ses açık':'Ses kapalı';$('soundToggle').setAttribute('aria-label',soundOn?'Sesi kapat':'Sesi aç');$('soundToggle').innerHTML=soundOn?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m17 9 5 6m0-6-5 6"/></svg>';if(!soundOn){clearTimeout(audioClipTimer);Object.values(audioPlayers).forEach(player=>player.pause())}};
+    $('soundToggle').onclick=()=>{soundOn=!soundOn;$('soundLabel').textContent=soundOn?'Ses açık':'Ses kapalı';$('soundToggle').setAttribute('aria-label',soundOn?'Sesi kapat':'Sesi aç');$('soundToggle').innerHTML=soundOn?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m17 9 5 6m0-6-5 6"/></svg>';if(!soundOn){clearTimeout(audioClipTimer);Object.values(audioPlayers).forEach(player=>player.pause());if(currentAudioSource){try{currentAudioSource.stop()}catch{}currentAudioSource=null}}else{const context=getAudioContext();if(context)context.resume().catch(()=>{});primeActiveAudio()}};
     $('soundToggle').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m17 9 5 6m0-6-5 6"/></svg>';
     const calendarOverlay=$('calendarOverlay');function closeCalendar(){calendarOverlay.hidden=true;$('calendarToggle').focus()};$('calendarToggle').onclick=()=>{calendarOverlay.hidden=false;renderCalendar();$('calendarClose').focus()};$('calendarClose').onclick=closeCalendar;calendarOverlay.onclick=e=>{if(e.target===calendarOverlay)closeCalendar()};document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!calendarOverlay.hidden)closeCalendar()});
     function renderCalendar(){const yr=monthCursor.getFullYear(),mo=monthCursor.getMonth();$('monthLabel').textContent=new Intl.DateTimeFormat('tr-TR',{month:'long',year:'numeric'}).format(monthCursor);const first=new Date(yr,mo,1),start=(first.getDay()+6)%7,days=new Date(yr,mo+1,0).getDate(),now=new Date();const headers=['P','S','Ç','P','C','C','P'];let html=headers.map(h=>`<div class="weekday">${h}</div>`).join('');for(let i=0;i<42;i++){const d=i-start+1;if(d<1||d>days){html+='<div></div>';continue}const date=new Date(yr,mo,d),key=dayKey(date),today=key===todayKey();html+=`<div><div class="day ${today?'today':''}">${d}</div><div class="week-dots">${Array.from({length:5},(_,j)=>`<i class="${done[key]?.[prayers[j]]?'':'off'}"></i>`).join('')}</div></div>`} $('weekGrid').innerHTML=html}
