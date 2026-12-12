@@ -1,8 +1,9 @@
-const CACHE_NAME = 'zikir-web-v10';
+const CACHE_NAME = 'zikir-web-v11';
 const APP_FILES = [
   './',
   './index.html',
   './storage.js',
+  './styles.css',
   './manifest.webmanifest',
   './assets/zikir-icon-192.png',
   './assets/zikir-icon-512.png',
