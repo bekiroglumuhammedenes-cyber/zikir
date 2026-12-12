@@ -229,6 +229,7 @@
   </style>
 </head>
 <body>
+  <script src="./storage.js"></script>
   <script>try{document.body.classList.toggle("dark",localStorage.getItem("zikir-theme")==="dark")}catch{}</script>
   <div class="shell">
     <header class="topbar">
@@ -267,19 +268,20 @@
   </div>
   <div class="toast" id="toast"></div>
   <script>
+    (async()=>{
     const prayers=['Sabah','Öğle','İkindi','Akşam','Yatsı'];
     const dailyVerses=[
       {text:'Bilesiniz ki gönüller ancak Allah’ı zikrederek huzura kavuşur.',reference:'Ra’d, 13/28',url:'https://kuran.diyanet.gov.tr/kuran?ayet=25&mode=kuran-meal&sure=13'},
       {text:'Artık siz beni anın ki ben de sizi anayım. Bana şükredin, bana nankörlük etmeyin!',reference:'Bakara, 2/152',url:'https://kuran.diyanet.gov.tr/mushaf/kuran-meal-1/Bakara-S%C3%BBresi-2/ayet-146/kuran-yolu-meali-5'},
       {text:'Onlar ayakta dururken, otururken, yanları üzerine yatarken (her vakit) Allah’ı anarlar.',reference:'Âl-i İmrân, 3/191',url:'https://kuran.diyanet.gov.tr/kuran?ayet=191&mode=kuran-meal&sure=3'}
     ];
-    let state={};try{state=JSON.parse(localStorage.getItem('zikir-state')||localStorage.getItem('huzur-state')||'{}')||{}}catch{};
+    let state=await ZikirStorage.init();if(state.theme){document.body.classList.toggle('dark',state.theme==='dark');window.dispatchEvent(new Event('zikir-theme-restored'))}
     const tasbih=[
       {name:'Sübhanallah',arabic:'سُبْحَانَ اللّٰهِ',count:33,audio:'audio/subhanallah-tap.wav'},
       {name:'Elhamdülillah',arabic:'اَلْحَمْدُ لِلّٰهِ',count:33,audio:'audio/elhamdulillah-tap.wav'},
       {name:'Allahu Ekber',arabic:'اَللّٰهُ اَكْبَرُ',count:33,audio:'audio/allahu-ekber-tap.wav'}
     ];
-    let activePrayer=prayers.includes(state.activePrayer)?state.activePrayer:'Sabah',stepIndex=state.stepIndex||0,count=state.count||0,soundOn=false;
+    let activePrayer=prayers.includes(state.activePrayer)?state.activePrayer:'Sabah',stepIndex=state.stepIndex||0,count=state.count||0,soundOn=state.soundOn===true;
     const audioPlayers={};let audioClipTimer;
     let monthCursor=new Date();monthCursor.setDate(1);
     let done={},progress={};
@@ -316,7 +318,7 @@
     placeDailyVerse();mobileLayout.addEventListener('change',placeDailyVerse);
     const today=new Date(),dayOfYear=Math.floor((Date.UTC(today.getFullYear(),today.getMonth(),today.getDate())-Date.UTC(today.getFullYear(),0,0))/86400000),verse=dailyVerses[dayOfYear%dailyVerses.length];
     $('verseText').textContent=`“${verse.text}”`;$('verseReference').textContent=verse.reference;
-    function persist(){progress[activeDay]??={};progress[activeDay][activePrayer]={stepIndex,count};rebuildDone();try{localStorage.setItem('zikir-state',JSON.stringify({version:2,activePrayer,progress,done}))}catch{showToast('Kayıt saklanamadı. Lütfen yedek alın.')}}
+    function persist(){progress[activeDay]??={};progress[activeDay][activePrayer]={stepIndex,count};rebuildDone();ZikirStorage.save({version:2,activePrayer,activeDay,stepIndex,count,activeZikr:tasbih[stepIndex].name,progress,done,theme:document.body.classList.contains('dark')?'dark':'light',soundOn})}
     function selectDay(date){persist();activeDay=date;loadProgress();render();primeActiveAudio()}
     function checkDay(){const now=todayKey();if(now!==lastToday){const followToday=activeDay===lastToday;persist();lastToday=now;if(followToday){activeDay=now;monthCursor=new Date();monthCursor.setDate(1);loadProgress()}render()}}
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkDay()});window.addEventListener('focus',checkDay);setInterval(checkDay,30000);
@@ -351,7 +353,7 @@
     $('undoButton').onclick=()=>{checkDay();if(count>0)count--;else if(stepIndex>0){stepIndex--;count=32}render()};
     $('resetButton').onclick=()=>{checkDay();if(!confirm('Seçili gün ve vaktin sayacı sıfırlansın mı? Diğer kayıtlar korunacak.'))return;count=0;stepIndex=0;render();showToast('Seçili vaktin sayacı sıfırlandı')};
     document.querySelectorAll('.tab').forEach(tab=>tab.onclick=()=>{document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t===tab));document.querySelectorAll('.page-view').forEach(page=>page.hidden=page.id!==tab.dataset.page&&!(tab.dataset.page==='tasbihPage'&&page.id==='dailyVerse'))});
-    $('soundToggle').onclick=()=>{soundOn=!soundOn;$('soundLabel').textContent=soundOn?'Ses açık':'Ses kapalı';$('soundToggle').setAttribute('aria-label',soundOn?'Sesi kapat':'Sesi aç');$('soundToggle').innerHTML=soundOn?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m17 9 5 6m0-6-5 6"/></svg>';if(!soundOn){clearTimeout(audioClipTimer);Object.values(audioPlayers).forEach(player=>player.pause());if(currentAudioSource){try{currentAudioSource.stop()}catch{}currentAudioSource=null}}else{const context=getAudioContext();if(context)context.resume().catch(()=>{});primeActiveAudio()}};
+    $('soundToggle').onclick=()=>{soundOn=!soundOn;$('soundLabel').textContent=soundOn?'Ses açık':'Ses kapalı';$('soundToggle').setAttribute('aria-label',soundOn?'Sesi kapat':'Sesi aç');$('soundToggle').innerHTML=soundOn?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m17 9 5 6m0-6-5 6"/></svg>';if(!soundOn){clearTimeout(audioClipTimer);Object.values(audioPlayers).forEach(player=>player.pause());if(currentAudioSource){try{currentAudioSource.stop()}catch{}currentAudioSource=null}}else{const context=getAudioContext();if(context)context.resume().catch(()=>{});primeActiveAudio()}persist()};
     $('soundToggle').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m17 9 5 6m0-6-5 6"/></svg>';
     const calendarOverlay=$('calendarOverlay');function closeCalendar(){calendarOverlay.hidden=true;$('calendarToggle').focus()};$('calendarToggle').onclick=()=>{calendarOverlay.hidden=false;renderCalendar();$('calendarClose').focus()};$('calendarClose').onclick=closeCalendar;calendarOverlay.onclick=e=>{if(e.target===calendarOverlay)closeCalendar()};document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!calendarOverlay.hidden)closeCalendar()});
     function renderCalendar(){const yr=monthCursor.getFullYear(),mo=monthCursor.getMonth();$('monthLabel').textContent=new Intl.DateTimeFormat('tr-TR',{month:'long',year:'numeric'}).format(monthCursor);const first=new Date(yr,mo,1),start=(first.getDay()+6)%7,days=new Date(yr,mo+1,0).getDate(),now=new Date();const headers=['P','S','Ç','P','C','C','P'];let html=headers.map(h=>`<div class="weekday">${h}</div>`).join('');for(let i=0;i<42;i++){const d=i-start+1;if(d<1||d>days){html+='<div></div>';continue}const date=new Date(yr,mo,d),key=dayKey(date),today=key===todayKey();html+=`<div><button type="button" data-day="${key}" class="day ${key===activeDay?'selected-day':''} ${today?'today':''}">${d}</button><div class="week-dots">${Array.from({length:5},(_,j)=>`<i class="${done[key]?.[prayers[j]]?'':'off'}"></i>`).join('')}</div></div>`} $('weekGrid').innerHTML=html;document.querySelectorAll('[data-day]').forEach(button=>button.onclick=()=>selectDay(button.dataset.day))}
@@ -382,11 +384,14 @@
         if(!confirm(total+' vakit kaydı mevcut kayıtlarınla birleştirilecek. Aynı vakitte daha ileri olan sayaç korunacak. Devam edilsin mi?'))return;
         persist();const merged=cleanProgress(progress);
         for(const [date,entries] of Object.entries(incoming)){merged[date]??={};for(const [prayer,item] of Object.entries(entries)){const old=merged[date][prayer];if(!old||item.stepIndex*33+item.count>old.stepIndex*33+old.count)merged[date][prayer]=item}}
-        localStorage.setItem('zikir-state',JSON.stringify({version:2,activePrayer,progress:merged}));
+        ZikirStorage.save({version:2,activePrayer,progress:merged,theme:document.body.classList.contains('dark')?'dark':'light',soundOn});await ZikirStorage.flush();
         progress=merged;loadProgress();render();primeActiveAudio();$('backupStatus').textContent='Yedek geri yüklendi. '+total+' vakit kaydı birleştirildi.';
       }catch(error){$('backupStatus').textContent='Geri yüklenemedi: '+error.message}
     };
-    tasbih.forEach(step=>primeActiveAudio(step.audio));render();
+    if(soundOn){soundOn=false;$('soundToggle').click()}
+    window.addEventListener('zikir-theme-changed',persist);
+    tasbih.forEach(step=>primeActiveAudio(step.audio));render();await ZikirStorage.flush();
+    })().catch(error=>console.error('Zikir initialization:',error));
   </script>
   <script>
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
@@ -399,8 +404,8 @@
       const moon='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20.5 13A8.5 8.5 0 0 1 11 3.5 8.5 8.5 0 1 0 20.5 13Z"/></svg>';
       const sun='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>';
       function updateTheme(){const dark=document.body.classList.contains('dark');const label=dark?'Açık temaya geç':'Koyu temaya geç';button.innerHTML=dark?sun:moon;button.setAttribute('aria-label',label);button.setAttribute('aria-pressed',String(dark));button.title=label;document.querySelector('meta[name="theme-color"]').content=dark?'#10251e':'#f5efe4';document.documentElement.style.colorScheme=dark?'dark':'light'}
-      button.onclick=()=>{document.body.classList.toggle('dark');try{localStorage.setItem('zikir-theme',document.body.classList.contains('dark')?'dark':'light')}catch{}updateTheme()};
-      updateTheme();
+      button.onclick=()=>{document.body.classList.toggle('dark');try{localStorage.setItem('zikir-theme',document.body.classList.contains('dark')?'dark':'light')}catch{}updateTheme();window.dispatchEvent(new Event('zikir-theme-changed'))};
+      window.addEventListener('zikir-theme-restored',updateTheme);updateTheme();
     })();
   </script>
 </body>
