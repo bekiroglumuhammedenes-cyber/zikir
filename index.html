@@ -222,6 +222,10 @@
     body.dark .counter-ring{background:conic-gradient(var(--dial) var(--progress,0%),#2b493a 0)}body.dark .meter{background:#2b493a}body.dark .meter span{background:var(--dial)}
     #themeToggle svg{transition:transform .3s ease}#themeToggle:active svg{transform:rotate(25deg)}
     @media(prefers-reduced-motion:reduce){body,button,#themeToggle svg{transition:none!important}}
+    .calendar-dialog{max-height:calc(100svh - 36px);overflow-y:auto;overscroll-behavior:contain}
+    .backup-actions{display:flex;gap:10px;margin-top:16px}.backup-actions button{flex:1}
+    .data-button{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:10px;padding:10px 12px;min-height:42px;font-size:13px}
+    button.day{border:0;background:transparent;padding:0}.day.selected-day{outline:2px solid var(--dial);outline-offset:2px}
   </style>
 </head>
 <body>
@@ -257,8 +261,8 @@
   <div class="calendar-overlay" id="calendarOverlay" hidden>
     <section class="calendar-dialog" role="dialog" aria-modal="true" aria-labelledby="calendarTitle">
       <header class="calendar-dialog-head"><div><p>GÜNLÜK TAKİP</p><h2 id="calendarTitle">Namaz takvimi</h2></div><button class="calendar-close" id="calendarClose" aria-label="Takvimi kapat">×</button></header>
-      <div class="mini-card"><div class="mini-head"><span id="monthLabel">Aralık 2026</span><div><button id="prevMonth" aria-label="Önceki ay">‹</button><button id="nextMonth" aria-label="Sonraki ay">›</button></div></div><div class="week" id="weekGrid"></div><p class="calendar-legend">Noktalar tamamlanan vakitleri gösterir.</p></div>
-      <p class="calendar-tracking" id="trackingCopy">Tamamlanan namazlar burada görünür.</p><div class="checklist" id="checklist"></div><p class="complete-badge" id="completeBadge">Bu vaktin tesbihatı tamamlandı.</p>
+      <div class="mini-card"><div class="mini-head"><span id="monthLabel">Aralık 2026</span><div><button id="prevMonth" aria-label="Önceki ay">‹</button><button id="nextMonth" aria-label="Sonraki ay">›</button></div></div><div class="week" id="weekGrid"></div><p class="calendar-legend">Noktalar tamamlanan vakitleri gösterir. Bir güne dokunarak devam edebilirsin.</p><button class="data-button" id="goToday">Bugüne dön</button></div>
+      <p class="calendar-tracking" id="trackingCopy">Tamamlanan namazlar burada görünür.</p><div class="checklist" id="checklist"></div><p class="complete-badge" id="completeBadge">Bu vaktin tesbihatı tamamlandı.</p><div class="backup-actions"><button class="data-button" id="exportBackup">Yedekle</button><button class="data-button" id="importBackup">Geri yükle</button></div><p class="calendar-legend">Yedeğini Dosyalar’a kaydet. Geri yüklerken kayıtlar birleştirilir; aynı vakitte daha ileri olan sayaç korunur.</p><input id="backupFile" type="file" accept=".json,application/json" hidden><p id="backupStatus" role="status" class="calendar-legend"></p>
     </section>
   </div>
   <div class="toast" id="toast"></div>
@@ -269,7 +273,7 @@
       {text:'Artık siz beni anın ki ben de sizi anayım. Bana şükredin, bana nankörlük etmeyin!',reference:'Bakara, 2/152',url:'https://kuran.diyanet.gov.tr/mushaf/kuran-meal-1/Bakara-S%C3%BBresi-2/ayet-146/kuran-yolu-meali-5'},
       {text:'Onlar ayakta dururken, otururken, yanları üzerine yatarken (her vakit) Allah’ı anarlar.',reference:'Âl-i İmrân, 3/191',url:'https://kuran.diyanet.gov.tr/kuran?ayet=191&mode=kuran-meal&sure=3'}
     ];
-    const state=JSON.parse(localStorage.getItem('zikir-state')||localStorage.getItem('huzur-state')||'{}');
+    let state={};try{state=JSON.parse(localStorage.getItem('zikir-state')||localStorage.getItem('huzur-state')||'{}')||{}}catch{};
     const tasbih=[
       {name:'Sübhanallah',arabic:'سُبْحَانَ اللّٰهِ',count:33,audio:'audio/subhanallah-tap.wav'},
       {name:'Elhamdülillah',arabic:'اَلْحَمْدُ لِلّٰهِ',count:33,audio:'audio/elhamdulillah-tap.wav'},
@@ -278,16 +282,44 @@
     let activePrayer=prayers.includes(state.activePrayer)?state.activePrayer:'Sabah',stepIndex=state.stepIndex||0,count=state.count||0,soundOn=false;
     const audioPlayers={};let audioClipTimer;
     let monthCursor=new Date();monthCursor.setDate(1);
-    const done=state.done||{};
+    let done={},progress={};
     const dayKey=(date)=>`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
     const todayKey=()=>dayKey(new Date());
+    let activeDay=todayKey(),lastToday=activeDay;
+    const validDate=key=>typeof key==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(key)&&!isNaN(Date.parse(key+'T12:00:00'))&&dayKey(new Date(key+'T12:00:00'))===key;
+    function cleanProgress(input){
+      if(!input||typeof input!=='object'||Array.isArray(input))throw Error('Geçersiz kayıt');
+      const clean={};
+      for(const [date,entries] of Object.entries(input)){
+        if(!validDate(date)||!entries||typeof entries!=='object'||Array.isArray(entries))throw Error('Geçersiz tarih');
+        clean[date]={};
+        for(const [prayer,item] of Object.entries(entries)){
+          if(!prayers.includes(prayer)||!item||!Number.isInteger(item.stepIndex)||item.stepIndex<0||item.stepIndex>2||!Number.isInteger(item.count)||item.count<0||item.count>33)throw Error('Geçersiz sayaç');
+          let {stepIndex,count}=item;if(count===33&&stepIndex<2){stepIndex++;count=0}
+          clean[date][prayer]={stepIndex,count};
+        }
+      }
+      return clean;
+    }
+    try{progress=cleanProgress(state.progress||{})}catch{progress={}}
+    if(state.version!==2){
+      for(const [date,entries] of Object.entries(state.done||{})){if(validDate(date)&&entries&&typeof entries==='object')for(const prayer of prayers)if(entries[prayer]===true){progress[date]??={};progress[date][prayer]={stepIndex:2,count:33}}}
+      if(!progress[activeDay]?.[activePrayer]&&Number.isInteger(stepIndex)&&stepIndex>=0&&stepIndex<=2&&Number.isInteger(count)&&count>=0&&count<=33){progress[activeDay]??={};progress[activeDay][activePrayer]={stepIndex,count}}
+      progress=cleanProgress(progress);
+    }
+    function rebuildDone(){done={};for(const [date,entries] of Object.entries(progress))for(const [prayer,item] of Object.entries(entries))if(item.stepIndex===2&&item.count===33){done[date]??={};done[date][prayer]=true}}
+    function loadProgress(){const entry=progress[activeDay]?.[activePrayer];stepIndex=entry?.stepIndex||0;count=entry?.count||0;rebuildDone()}
+    loadProgress();
     const $=id=>document.getElementById(id);
     const mobileLayout=window.matchMedia('(max-width:650px)');
     function placeDailyVerse(){const verseCard=$('dailyVerse');if(mobileLayout.matches){$('tasbihPage').querySelector('.center').append(verseCard)}else{$('tasbihPage').after(verseCard)}}
     placeDailyVerse();mobileLayout.addEventListener('change',placeDailyVerse);
     const today=new Date(),dayOfYear=Math.floor((Date.UTC(today.getFullYear(),today.getMonth(),today.getDate())-Date.UTC(today.getFullYear(),0,0))/86400000),verse=dailyVerses[dayOfYear%dailyVerses.length];
     $('verseText').textContent=`“${verse.text}”`;$('verseReference').textContent=verse.reference;
-    function persist(){localStorage.setItem('zikir-state',JSON.stringify({activePrayer,stepIndex,count,done}));}
+    function persist(){progress[activeDay]??={};progress[activeDay][activePrayer]={stepIndex,count};rebuildDone();try{localStorage.setItem('zikir-state',JSON.stringify({version:2,activePrayer,progress,done}))}catch{showToast('Kayıt saklanamadı. Lütfen yedek alın.')}}
+    function selectDay(date){persist();activeDay=date;loadProgress();render();primeActiveAudio()}
+    function checkDay(){const now=todayKey();if(now!==lastToday){const followToday=activeDay===lastToday;persist();lastToday=now;if(followToday){activeDay=now;monthCursor=new Date();monthCursor.setDate(1);loadProgress()}render()}}
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkDay()});window.addEventListener('focus',checkDay);setInterval(checkDay,30000);
     function steps(){return tasbih;}
     function activeStep(){return steps()[Math.min(stepIndex,steps().length-1)];}
     let audioContext=null,currentAudioSource=null;const decodedAudio={},audioLoads={};
@@ -296,33 +328,65 @@
     function primeActiveAudio(clip=activeStep().audio){const context=getAudioContext();audioPlayerFor(clip);if(!context||decodedAudio[clip]||audioLoads[clip])return audioLoads[clip];audioLoads[clip]=fetch(clip).then(response=>{if(!response.ok)throw new Error('Ses kaydı yüklenemedi');return response.arrayBuffer()}).then(data=>context.decodeAudioData(data)).then(buffer=>(decodedAudio[clip]=buffer)).catch(()=>null).finally(()=>delete audioLoads[clip]);return audioLoads[clip]}
     function renderPrayers(){
       const items=prayers;
-      $('prayerList').innerHTML=items.map(name=>{const selected=name===activePrayer,completed=!!done[todayKey()]?.[name];return `<button class="prayer-choice ${selected?'selected':''}" data-prayer="${name}" aria-pressed="${selected}"><span class="prayer-name">${name}</span>${completed?'<span class="check" aria-label="Tamamlandı">✓</span>':''}</button>`}).join('');
-      document.querySelectorAll('.prayer-choice').forEach(b=>b.onclick=()=>{activePrayer=b.dataset.prayer;stepIndex=0;count=0;render();persist()});
+      $('prayerList').innerHTML=items.map(name=>{const selected=name===activePrayer,completed=!!done[activeDay]?.[name];return `<button class="prayer-choice ${selected?'selected':''}" data-prayer="${name}" aria-pressed="${selected}"><span class="prayer-name">${name}</span>${completed?'<span class="check" aria-label="Tamamlandı">✓</span>':''}</button>`}).join('');
+      document.querySelectorAll('.prayer-choice').forEach(b=>b.onclick=()=>{checkDay();persist();activePrayer=b.dataset.prayer;loadProgress();render();primeActiveAudio()});
     }
     function render(){
+      persist();
       const list=steps();stepIndex=Math.min(stepIndex,list.length-1);const s=activeStep();
-      $('currentLabel').textContent=`${activePrayer.toLocaleUpperCase('tr-TR')} NAMAZI · ${stepIndex+1} / ${list.length}`;
+      $('currentLabel').textContent=`${activeDay===todayKey()?'':activeDay.split('-').reverse().join('.')+' · '}${activePrayer.toLocaleUpperCase('tr-TR')} NAMAZI · ${stepIndex+1} / ${list.length}`;
       $('phrase').textContent=s.name;$('arabic').textContent=s.arabic||'Duanı ettikten sonra devam et';$('countValue').textContent=count;
       $('progressText').textContent=`${count} / ${s.count}`;$('remainingText').textContent=s.count-count===0?'tamamlandı':`${s.count-count} zikir kaldı`;
       const pct=Math.min(count/s.count*100,100);$('meterFill').style.width=`${pct}%`;$('counterRing').style.setProperty('--progress',`${pct}%`);
       $('sequence').innerHTML=list.map((item,i)=>`<div class="step-row ${i===stepIndex?'active':''} ${i<stepIndex?'done':''}"><span class="step-index">${i<stepIndex?'✓':''}</span><span class="step-name">${item.name}</span><span class="step-count">33×</span></div>`).join('');
-      const isDone=!!done[todayKey()]?.[activePrayer];$('completeBadge').classList.toggle('visible',isDone);$('trackingCopy').textContent=isDone?`${activePrayer} tesbihatı bugün tamamlandı.`:`${activePrayer} tesbihatını bitirince gününe eklenecek.`;
-      $('checklist').innerHTML=prayers.map(name=>`<div class="checkline"><span class="tickbox ${done[todayKey()]?.[name]?'checked':''}">${done[todayKey()]?.[name]?'✓':''}</span>${name} namazı</div>`).join('');
+      const isDone=!!done[activeDay]?.[activePrayer];$('completeBadge').classList.toggle('visible',isDone);$('trackingCopy').textContent=isDone?`${activePrayer} tesbihatı seçili gün için tamamlandı.`:`${activePrayer} tesbihatını bitirince gününe eklenecek.`;
+      $('checklist').innerHTML=prayers.map(name=>`<div class="checkline"><span class="tickbox ${done[activeDay]?.[name]?'checked':''}">${done[activeDay]?.[name]?'✓':''}</span>${name} namazı</div>`).join('');
       $('ritualActions').innerHTML='';
       renderPrayers();renderCalendar();persist();
     }
     function scheduleAudioPause(player){clearTimeout(audioClipTimer);if(Number.isFinite(player.duration)&&player.duration>0)audioClipTimer=setTimeout(()=>player.pause(),player.duration*1000+50)}
     function playZikrAudio(){if(!soundOn)return;const clip=activeStep().audio,context=getAudioContext(),buffer=decodedAudio[clip];if(context&&buffer){const start=()=>{if(currentAudioSource){try{currentAudioSource.stop()}catch{}}const source=context.createBufferSource();source.buffer=buffer;source.connect(context.destination);currentAudioSource=source;source.onended=()=>{if(currentAudioSource===source)currentAudioSource=null};source.start(0)};if(context.state==='running')start();else context.resume().then(start).catch(()=>showToast('Ses kaydı oynatılamadı'));return}const player=audioPlayerFor(clip);clearTimeout(audioClipTimer);player.pause();player.currentTime=0;player.play().then(()=>{if(Number.isFinite(player.duration))scheduleAudioPause(player);else player.addEventListener('loadedmetadata',()=>{if(!player.paused)scheduleAudioPause(player)},{once:true})}).catch(()=>showToast('Ses kaydı oynatılamadı'))}
-    function advanceStep(){const list=steps();if(stepIndex<list.length-1){stepIndex++;count=0;render();primeActiveAudio()}else{count=activeStep().count;done[todayKey()]={...(done[todayKey()]||{}),[activePrayer]:true};showToast(`${activePrayer} tesbihatı tamamlandı`);render();}}
-    $('countButton').onclick=()=>{const s=activeStep();if(count>=s.count)return;count++;playZikrAudio();if(count>=s.count)setTimeout(advanceStep,450);render()};
-    $('undoButton').onclick=()=>{if(count>0)count--;render()};$('resetButton').onclick=()=>{count=0;stepIndex=0;render();showToast('Sayaç sıfırlandı')};
+    function advanceStep(){if(stepIndex<2){stepIndex++;count=0;primeActiveAudio()}else{count=33;showToast(activePrayer+' tesbihatı tamamlandı')}render()}
+    $('countButton').onclick=()=>{checkDay();if(count>=33)return;playZikrAudio();count++;if(count===33)advanceStep();else render()};
+    $('undoButton').onclick=()=>{checkDay();if(count>0)count--;else if(stepIndex>0){stepIndex--;count=32}render()};
+    $('resetButton').onclick=()=>{checkDay();if(!confirm('Seçili gün ve vaktin sayacı sıfırlansın mı? Diğer kayıtlar korunacak.'))return;count=0;stepIndex=0;render();showToast('Seçili vaktin sayacı sıfırlandı')};
     document.querySelectorAll('.tab').forEach(tab=>tab.onclick=()=>{document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t===tab));document.querySelectorAll('.page-view').forEach(page=>page.hidden=page.id!==tab.dataset.page&&!(tab.dataset.page==='tasbihPage'&&page.id==='dailyVerse'))});
     $('soundToggle').onclick=()=>{soundOn=!soundOn;$('soundLabel').textContent=soundOn?'Ses açık':'Ses kapalı';$('soundToggle').setAttribute('aria-label',soundOn?'Sesi kapat':'Sesi aç');$('soundToggle').innerHTML=soundOn?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m17 9 5 6m0-6-5 6"/></svg>';if(!soundOn){clearTimeout(audioClipTimer);Object.values(audioPlayers).forEach(player=>player.pause());if(currentAudioSource){try{currentAudioSource.stop()}catch{}currentAudioSource=null}}else{const context=getAudioContext();if(context)context.resume().catch(()=>{});primeActiveAudio()}};
     $('soundToggle').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m17 9 5 6m0-6-5 6"/></svg>';
     const calendarOverlay=$('calendarOverlay');function closeCalendar(){calendarOverlay.hidden=true;$('calendarToggle').focus()};$('calendarToggle').onclick=()=>{calendarOverlay.hidden=false;renderCalendar();$('calendarClose').focus()};$('calendarClose').onclick=closeCalendar;calendarOverlay.onclick=e=>{if(e.target===calendarOverlay)closeCalendar()};document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!calendarOverlay.hidden)closeCalendar()});
-    function renderCalendar(){const yr=monthCursor.getFullYear(),mo=monthCursor.getMonth();$('monthLabel').textContent=new Intl.DateTimeFormat('tr-TR',{month:'long',year:'numeric'}).format(monthCursor);const first=new Date(yr,mo,1),start=(first.getDay()+6)%7,days=new Date(yr,mo+1,0).getDate(),now=new Date();const headers=['P','S','Ç','P','C','C','P'];let html=headers.map(h=>`<div class="weekday">${h}</div>`).join('');for(let i=0;i<42;i++){const d=i-start+1;if(d<1||d>days){html+='<div></div>';continue}const date=new Date(yr,mo,d),key=dayKey(date),today=key===todayKey();html+=`<div><div class="day ${today?'today':''}">${d}</div><div class="week-dots">${Array.from({length:5},(_,j)=>`<i class="${done[key]?.[prayers[j]]?'':'off'}"></i>`).join('')}</div></div>`} $('weekGrid').innerHTML=html}
+    function renderCalendar(){const yr=monthCursor.getFullYear(),mo=monthCursor.getMonth();$('monthLabel').textContent=new Intl.DateTimeFormat('tr-TR',{month:'long',year:'numeric'}).format(monthCursor);const first=new Date(yr,mo,1),start=(first.getDay()+6)%7,days=new Date(yr,mo+1,0).getDate(),now=new Date();const headers=['P','S','Ç','P','C','C','P'];let html=headers.map(h=>`<div class="weekday">${h}</div>`).join('');for(let i=0;i<42;i++){const d=i-start+1;if(d<1||d>days){html+='<div></div>';continue}const date=new Date(yr,mo,d),key=dayKey(date),today=key===todayKey();html+=`<div><button type="button" data-day="${key}" class="day ${key===activeDay?'selected-day':''} ${today?'today':''}">${d}</button><div class="week-dots">${Array.from({length:5},(_,j)=>`<i class="${done[key]?.[prayers[j]]?'':'off'}"></i>`).join('')}</div></div>`} $('weekGrid').innerHTML=html;document.querySelectorAll('[data-day]').forEach(button=>button.onclick=()=>selectDay(button.dataset.day))}
     $('prevMonth').onclick=()=>{monthCursor.setMonth(monthCursor.getMonth()-1);renderCalendar()};$('nextMonth').onclick=()=>{monthCursor.setMonth(monthCursor.getMonth()+1);renderCalendar()};let toastTimer;function showToast(msg){$('toast').textContent=msg;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),1900)}
-    tasbih.forEach(step=>primeActiveAudio(step.audio));render();if(count>=activeStep().count)setTimeout(advanceStep,450);
+    $('goToday').onclick=()=>{monthCursor=new Date();monthCursor.setDate(1);selectDay(todayKey())};
+    $('exportBackup').onclick=async()=>{
+      persist();const payload={app:'Zikir',version:2,exportedAt:new Date().toISOString(),activePrayer,progress};
+      const file=new File([JSON.stringify(payload,null,2)],'Zikir-yedek-'+todayKey()+'.json',{type:'application/json'});
+      try{
+        if(window.Capacitor?.isNativePlatform()){
+          const Filesystem=window.Capacitor.registerPlugin('Filesystem'),Share=window.Capacitor.registerPlugin('Share');
+          const saved=await Filesystem.writeFile({path:file.name,data:JSON.stringify(payload,null,2),directory:'CACHE',encoding:'utf8'});
+          await Share.share({title:'Zikir yedeği',files:[saved.uri],dialogTitle:'Yedeği kaydet veya paylaş'});$('backupStatus').textContent='Yedek paylaşım menüsüne gönderildi.';
+        }else if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:'Zikir yedeği'});$('backupStatus').textContent='Yedek paylaşım menüsüne gönderildi.'}
+        else{const url=URL.createObjectURL(file),link=document.createElement('a');link.href=url;link.download=file.name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);$('backupStatus').textContent='Yedek dosyası indirilmeye hazırlandı.'}
+      }catch(error){if(error.name!=='AbortError')$('backupStatus').textContent='Yedek kaydedilemedi. Yeniden deneyin.'}
+    };
+    $('importBackup').onclick=()=>$('backupFile').click();
+    $('backupFile').onchange=async event=>{
+      const file=event.target.files[0];event.target.value='';if(!file)return;
+      try{
+        if(file.size>5*1024*1024)throw Error('Dosya çok büyük');
+        const backup=JSON.parse(await file.text());
+        if(backup.app!=='Zikir'||backup.version!==2)throw Error('Bu dosya desteklenen bir Zikir yedeği değil');
+        const incoming=cleanProgress(backup.progress);
+        const total=Object.values(incoming).reduce((sum,day)=>sum+Object.keys(day).length,0);
+        if(!total)throw Error('Yedekte kayıt bulunamadı');
+        if(!confirm(total+' vakit kaydı mevcut kayıtlarınla birleştirilecek. Aynı vakitte daha ileri olan sayaç korunacak. Devam edilsin mi?'))return;
+        persist();const merged=cleanProgress(progress);
+        for(const [date,entries] of Object.entries(incoming)){merged[date]??={};for(const [prayer,item] of Object.entries(entries)){const old=merged[date][prayer];if(!old||item.stepIndex*33+item.count>old.stepIndex*33+old.count)merged[date][prayer]=item}}
+        localStorage.setItem('zikir-state',JSON.stringify({version:2,activePrayer,progress:merged}));
+        progress=merged;loadProgress();render();primeActiveAudio();$('backupStatus').textContent='Yedek geri yüklendi. '+total+' vakit kaydı birleştirildi.';
+      }catch(error){$('backupStatus').textContent='Geri yüklenemedi: '+error.message}
+    };
+    tasbih.forEach(step=>primeActiveAudio(step.audio));render();
   </script>
   <script>
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
